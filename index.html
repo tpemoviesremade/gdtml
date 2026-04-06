@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>mini gd v2</title>
+<title>mini gd ultimate</title>
 <style>
 body { margin:0; overflow:hidden; background:#111; }
 canvas { display:block; background:#222; }
@@ -16,25 +16,35 @@ canvas { display:block; background:#222; }
 var canvas = document.getElementById("game");
 var ctx = canvas.getContext("2d");
 
-// ground level
 var groundY = 420;
 
-// player
-var player = {
-    x: 50,
-    y: groundY - 20,
-    size: 20,
-    velocity: 0,
-    gravity: 0.6,
-    jump: -10,
-    grounded: true,
-    rotation: 0
-};
+var player;
+var obstacles;
+var frame;
+var gameOver;
+var score;
+var speed;
 
-var obstacles = [];
-var frame = 0;
+function initGame() {
+    player = {
+        x: 50,
+        y: groundY - 20,
+        size: 20,
+        velocity: 0,
+        gravity: 0.6,
+        jump: -10,
+        grounded: true,
+        rotation: 0
+    };
 
-// simple beep (may or may not work on wp7 lol)
+    obstacles = [];
+    frame = 0;
+    gameOver = false;
+    score = 0;
+    speed = 3;
+}
+
+// beep (wp7 might still be moody 😭)
 function beep() {
     try {
         var audio = new Audio();
@@ -51,8 +61,13 @@ function spawnObstacle() {
     });
 }
 
-// tap to jump
+// tap = jump OR restart
 document.body.onclick = function() {
+    if (gameOver) {
+        initGame();
+        return;
+    }
+
     if (player.grounded) {
         player.velocity = player.jump;
         player.grounded = false;
@@ -61,15 +76,21 @@ document.body.onclick = function() {
 };
 
 function update() {
+    if (gameOver) return;
+
     frame++;
+    score++;
+
+    // speed ramps up over time 😈
+    if (frame % 300 === 0) {
+        speed += 0.5;
+    }
 
     if (frame % 90 === 0) spawnObstacle();
 
-    // physics
     player.velocity += player.gravity;
     player.y += player.velocity;
 
-    // ground collision FIXED
     if (player.y >= groundY - player.size) {
         player.y = groundY - player.size;
         player.velocity = 0;
@@ -79,9 +100,8 @@ function update() {
         player.rotation += 0.1;
     }
 
-    // move obstacles + collision
     for (var i = 0; i < obstacles.length; i++) {
-        obstacles[i].x -= 3;
+        obstacles[i].x -= speed;
 
         var o = obstacles[i];
 
@@ -91,8 +111,7 @@ function update() {
             player.y < o.y + o.size &&
             player.y + player.size > o.y
         ) {
-            alert("game over 💀");
-            location.reload();
+            gameOver = true;
         }
     }
 }
@@ -125,9 +144,19 @@ function draw() {
 
     drawPlayer();
 
-    // spikes
     for (var i = 0; i < obstacles.length; i++) {
         drawSpike(obstacles[i].x, obstacles[i].y, obstacles[i].size);
+    }
+
+    // score display 📈
+    ctx.fillStyle = "#fff";
+    ctx.font = "14px Arial";
+    ctx.fillText("score: " + score, 10, 20);
+
+    if (gameOver) {
+        ctx.font = "16px Arial";
+        ctx.fillText("game over 💀", 100, 200);
+        ctx.fillText("tap to restart", 85, 230);
     }
 }
 
@@ -137,6 +166,8 @@ function loop() {
     setTimeout(loop, 16);
 }
 
+// START
+initGame();
 loop();
 </script>
 
