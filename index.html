@@ -2,17 +2,10 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>mini gd</title>
+<title>mini gd v2</title>
 <style>
-body {
-    margin: 0;
-    overflow: hidden;
-    background: #111;
-}
-#game {
-    background: #222;
-    display: block;
-}
+body { margin:0; overflow:hidden; background:#111; }
+canvas { display:block; background:#222; }
 </style>
 </head>
 <body>
@@ -23,96 +16,125 @@ body {
 var canvas = document.getElementById("game");
 var ctx = canvas.getContext("2d");
 
+// ground level
+var groundY = 420;
+
+// player
 var player = {
     x: 50,
-    y: 400,
+    y: groundY - 20,
     size: 20,
     velocity: 0,
     gravity: 0.6,
     jump: -10,
-    grounded: false
+    grounded: true,
+    rotation: 0
 };
 
 var obstacles = [];
 var frame = 0;
 
+// simple beep (may or may not work on wp7 lol)
+function beep() {
+    try {
+        var audio = new Audio();
+        audio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+        audio.play();
+    } catch(e){}
+}
+
 function spawnObstacle() {
     obstacles.push({
         x: 320,
-        y: 420,
-        width: 20,
-        height: 60
+        y: groundY - 20,
+        size: 20
     });
 }
 
+// tap to jump
 document.body.onclick = function() {
     if (player.grounded) {
         player.velocity = player.jump;
         player.grounded = false;
+        beep();
     }
 };
 
 function update() {
     frame++;
 
-    // spawn obstacles
-    if (frame % 90 === 0) {
-        spawnObstacle();
-    }
+    if (frame % 90 === 0) spawnObstacle();
 
-    // player physics
+    // physics
     player.velocity += player.gravity;
     player.y += player.velocity;
 
-    if (player.y > 400) {
-        player.y = 400;
+    // ground collision FIXED
+    if (player.y >= groundY - player.size) {
+        player.y = groundY - player.size;
         player.velocity = 0;
         player.grounded = true;
+        player.rotation = 0;
+    } else {
+        player.rotation += 0.1;
     }
 
-    // move obstacles
+    // move obstacles + collision
     for (var i = 0; i < obstacles.length; i++) {
         obstacles[i].x -= 3;
 
-        // collision
-        if (player.x < obstacles[i].x + obstacles[i].width &&
-            player.x + player.size > obstacles[i].x &&
-            player.y < obstacles[i].y + obstacles[i].height &&
-            player.y + player.size > obstacles[i].y) {
+        var o = obstacles[i];
 
+        if (
+            player.x < o.x + o.size &&
+            player.x + player.size > o.x &&
+            player.y < o.y + o.size &&
+            player.y + player.size > o.y
+        ) {
             alert("game over 💀");
-            document.location.reload();
+            location.reload();
         }
     }
 }
 
+function drawPlayer() {
+    ctx.save();
+    ctx.translate(player.x + player.size/2, player.y + player.size/2);
+    ctx.rotate(player.rotation);
+    ctx.fillStyle = "#0ff";
+    ctx.fillRect(-player.size/2, -player.size/2, player.size, player.size);
+    ctx.restore();
+}
+
+function drawSpike(x, y, size) {
+    ctx.fillStyle = "#f00";
+    ctx.beginPath();
+    ctx.moveTo(x, y + size);
+    ctx.lineTo(x + size/2, y);
+    ctx.lineTo(x + size, y + size);
+    ctx.closePath();
+    ctx.fill();
+}
+
 function draw() {
-    ctx.clearRect(0, 0, 320, 480);
+    ctx.clearRect(0,0,320,480);
 
     // ground
     ctx.fillStyle = "#555";
-    ctx.fillRect(0, 440, 320, 40);
+    ctx.fillRect(0, groundY, 320, 60);
 
-    // player
-    ctx.fillStyle = "#0ff";
-    ctx.fillRect(player.x, player.y, player.size, player.size);
+    drawPlayer();
 
-    // obstacles
-    ctx.fillStyle = "#f00";
+    // spikes
     for (var i = 0; i < obstacles.length; i++) {
-        ctx.fillRect(
-            obstacles[i].x,
-            obstacles[i].y,
-            obstacles[i].width,
-            obstacles[i].height
-        );
+        drawSpike(obstacles[i].x, obstacles[i].y, obstacles[i].size);
     }
 }
 
 function loop() {
     update();
     draw();
-    setTimeout(loop, 16); // ~60fps (safe for old browser)
+    setTimeout(loop, 16);
 }
 
 loop();
@@ -120,4 +142,3 @@ loop();
 
 </body>
 </html>
-
