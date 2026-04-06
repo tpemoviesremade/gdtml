@@ -2,173 +2,128 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>mini gd ultimate</title>
+<title>mini gd lite</title>
 <style>
-body { margin:0; overflow:hidden; background:#111; }
-canvas { display:block; background:#222; }
+body { margin:0; }
+canvas { background:#222; display:block; }
 </style>
 </head>
 <body>
 
-<canvas id="game" width="320" height="480"></canvas>
+<canvas id="c" width="320" height="480"></canvas>
 
 <script>
-var canvas = document.getElementById("game");
-var ctx = canvas.getContext("2d");
+var c = document.getElementById("c");
+var ctx = c.getContext("2d");
 
-var groundY = 420;
+var ground = 420;
 
-var player;
-var obstacles;
-var frame;
-var gameOver;
-var score;
-var speed;
+var px = 50;
+var py = ground - 20;
+var vy = 0;
+var grounded = 1;
+var rot = 0;
 
-function initGame() {
-    player = {
-        x: 50,
-        y: groundY - 20,
-        size: 20,
-        velocity: 0,
-        gravity: 0.6,
-        jump: -10,
-        grounded: true,
-        rotation: 0
-    };
+var obs = [];
+var frame = 0;
+var over = 0;
+var score = 0;
 
-    obstacles = [];
-    frame = 0;
-    gameOver = false;
-    score = 0;
-    speed = 3;
-}
-
-// beep (wp7 might still be moody 😭)
-function beep() {
-    try {
-        var audio = new Audio();
-        audio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-        audio.play();
-    } catch(e){}
-}
-
-function spawnObstacle() {
-    obstacles.push({
-        x: 320,
-        y: groundY - 20,
-        size: 20
-    });
-}
-
-// tap = jump OR restart
-document.body.onclick = function() {
-    if (gameOver) {
-        initGame();
+function tap() {
+    if (over) {
+        reset();
         return;
     }
-
-    if (player.grounded) {
-        player.velocity = player.jump;
-        player.grounded = false;
-        beep();
-    }
-};
-
-function update() {
-    if (gameOver) return;
-
-    frame++;
-    score++;
-
-    // speed ramps up over time 😈
-    if (frame % 300 === 0) {
-        speed += 0.5;
-    }
-
-    if (frame % 90 === 0) spawnObstacle();
-
-    player.velocity += player.gravity;
-    player.y += player.velocity;
-
-    if (player.y >= groundY - player.size) {
-        player.y = groundY - player.size;
-        player.velocity = 0;
-        player.grounded = true;
-        player.rotation = 0;
-    } else {
-        player.rotation += 0.1;
-    }
-
-    for (var i = 0; i < obstacles.length; i++) {
-        obstacles[i].x -= speed;
-
-        var o = obstacles[i];
-
-        if (
-            player.x < o.x + o.size &&
-            player.x + player.size > o.x &&
-            player.y < o.y + o.size &&
-            player.y + player.size > o.y
-        ) {
-            gameOver = true;
-        }
+    if (grounded) {
+        vy = -10;
+        grounded = 0;
     }
 }
 
-function drawPlayer() {
-    ctx.save();
-    ctx.translate(player.x + player.size/2, player.y + player.size/2);
-    ctx.rotate(player.rotation);
-    ctx.fillStyle = "#0ff";
-    ctx.fillRect(-player.size/2, -player.size/2, player.size, player.size);
-    ctx.restore();
-}
+document.onclick = tap;
 
-function drawSpike(x, y, size) {
-    ctx.fillStyle = "#f00";
-    ctx.beginPath();
-    ctx.moveTo(x, y + size);
-    ctx.lineTo(x + size/2, y);
-    ctx.lineTo(x + size, y + size);
-    ctx.closePath();
-    ctx.fill();
-}
-
-function draw() {
-    ctx.clearRect(0,0,320,480);
-
-    // ground
-    ctx.fillStyle = "#555";
-    ctx.fillRect(0, groundY, 320, 60);
-
-    drawPlayer();
-
-    for (var i = 0; i < obstacles.length; i++) {
-        drawSpike(obstacles[i].x, obstacles[i].y, obstacles[i].size);
-    }
-
-    // score display 📈
-    ctx.fillStyle = "#fff";
-    ctx.font = "14px Arial";
-    ctx.fillText("score: " + score, 10, 20);
-
-    if (gameOver) {
-        ctx.font = "16px Arial";
-        ctx.fillText("game over 💀", 100, 200);
-        ctx.fillText("tap to restart", 85, 230);
-    }
+function reset() {
+    px = 50;
+    py = ground - 20;
+    vy = 0;
+    grounded = 1;
+    rot = 0;
+    obs = [];
+    frame = 0;
+    over = 0;
+    score = 0;
 }
 
 function loop() {
-    update();
-    draw();
-    setTimeout(loop, 16);
+    if (!over) {
+        frame++;
+        score++;
+
+        if (frame % 90 == 0) {
+            obs.push({x:320});
+        }
+
+        vy += 0.6;
+        py += vy;
+
+        if (py >= ground - 20) {
+            py = ground - 20;
+            vy = 0;
+            grounded = 1;
+            rot = 0;
+        } else {
+            rot += 0.1;
+        }
+
+        for (var i=0;i<obs.length;i++) {
+            obs[i].x -= 3;
+
+            // collision
+            if (px < obs[i].x + 20 &&
+                px + 20 > obs[i].x &&
+                py < ground &&
+                py + 20 > ground - 20) {
+                over = 1;
+            }
+        }
+    }
+
+    // draw
+    ctx.clearRect(0,0,320,480);
+
+    // ground
+    ctx.fillStyle="#555";
+    ctx.fillRect(0,ground,320,60);
+
+    // player (rotation safe)
+    ctx.save();
+    ctx.translate(px+10,py+10);
+    ctx.rotate(rot);
+    ctx.fillStyle="#0ff";
+    ctx.fillRect(-10,-10,20,20);
+    ctx.restore();
+
+    // spikes
+    ctx.fillStyle="#f00";
+    for (var i=0;i<obs.length;i++) {
+        var x = obs[i].x;
+        ctx.beginPath();
+        ctx.moveTo(x,ground);
+        ctx.lineTo(x+10,ground-20);
+        ctx.lineTo(x+20,ground);
+        ctx.fill();
+    }
+
+    // score
+    ctx.fillStyle="#fff";
+    ctx.fillText("score:"+score,10,20);
+
+    if (over) {
+        ctx.fillText("tap to restart",90,200);
+    }
 }
 
-// START
-initGame();
-loop();
+setInterval(loop, 20); // WAY safer than setTimeout recursion
 </script>
 
 </body>
